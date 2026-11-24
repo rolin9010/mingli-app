@@ -2,6 +2,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { createClient } from '@supabase/supabase-js'
 import { hasCompleteReading, hasEnoughPoints, hasSuccessfulReading, toReadingSse } from './_reading-payment.js'
 
+export const config = { maxDuration: 60 }
+
 /**
  * POST /api/ai/reading
  *
@@ -16,7 +18,7 @@ const MAX_TOKENS: Record<string, number> = {
   single_quick: 2500,
   single_deep: 8000,
   heban_quick: 2000,
-  heban_deep: 6000,
+  heban_deep: 4600,
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

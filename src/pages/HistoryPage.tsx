@@ -286,24 +286,24 @@ export default function HistoryPage({
           : await getReadings()
         if (!cancelled) {
           setList(rows)
-          const personalRows = rows.filter((row) => !isHeBanInputData(row.input_data ?? null))
           if (
             embeddedInMiniprogram
-            && resolveMiniProgramArchiveDestination(personalRows.length) === 'measurement'
+            && resolveMiniProgramArchiveDestination(rows.length) === 'measurement'
             && onEmpty
           ) {
             onEmpty()
             return
           }
+          const personalRows = rows.filter((row) => !isHeBanInputData(row.input_data ?? null))
           // 找出已标记的主档案
           const primary = (personalRows as (ReadingListItem & { is_primary?: boolean })[]).find(r => r.is_primary)
           if (primary) setPrimaryId(primary.id)
           if (embeddedInMiniprogram) {
-            const target = personalRows.find(row => row.id === initialSelectedId) ?? primary ?? personalRows[0]
+            const target = rows.find(row => row.id === initialSelectedId) ?? primary ?? rows[0]
             if (target) {
               setSelectedId(target.id)
             } else {
-              setListError('未找到可查看的个人档案')
+              setListError('未找到可查看的历史测算记录')
             }
           }
         }
@@ -416,9 +416,9 @@ export default function HistoryPage({
     return normalizeAiReportMarkdown(raw)
   }, [reportMode, reportVersions])
 
-  // 仅保留个人档案（过滤合盘）—— 必须在 if (selectedId) return 之前调用，确保 Hook 顺序稳定
-  const personalList = useMemo(
-    () => (list ?? []).filter((row) => !isHeBanInputData(row.input_data ?? null)),
+  // 历史页同时展示个人测算与合盘测算。
+  const displayList = useMemo(
+    () => list ?? [],
     [list],
   )
 
@@ -904,12 +904,13 @@ export default function HistoryPage({
         <p className="text-sm text-slate-400">加载中…</p>
       ) : listError ? (
         <p className="text-sm text-rose-400">{listError}</p>
-      ) : personalList.length === 0 ? (
-        <p className="text-sm text-slate-400">暂无个人档案，去测算一次吧</p>
+      ) : displayList.length === 0 ? (
+        <p className="text-sm text-slate-400">暂无历史测算记录，去测算一次吧</p>
       ) : (
         <ul className="space-y-3">
-          {personalList.map((row) => {
+          {displayList.map((row) => {
             const isPrimary = row.id === primaryId
+            const rowIsHeBan = isHeBanInputData(row.input_data ?? null)
             const pillars = getPillarsFromInput(row)
             const birthLabel = getBirthLabel(row)
             const updatedAt = row.created_at
@@ -935,6 +936,11 @@ export default function HistoryPage({
                         {isPrimary && (
                           <span className="shrink-0 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300 leading-none">
                             ★ 我的五行
+                          </span>
+                        )}
+                        {rowIsHeBan && (
+                          <span className="shrink-0 rounded-full bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 leading-none">
+                            合盘
                           </span>
                         )}
                         {row.has_ai_report === true || row.ai_report ? (
@@ -974,20 +980,22 @@ export default function HistoryPage({
                   {/* 右侧操作列（访客只读模式隐藏写操作） */}
                   {!isGuest && (
                     <div className="flex flex-col gap-1 py-2 pr-2">
-                      {/* 设为我的五行 */}
-                      <button
-                        type="button"
-                        title={isPrimary ? '已是我的五行' : '设为我的五行'}
-                        disabled={primaryLoading || isPrimary}
-                        onClick={() => void handleSetPrimary(row.id)}
-                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
-                          isPrimary
-                            ? 'border-amber-400/30 bg-amber-400/10 text-amber-300 cursor-default'
-                            : 'border-white/10 bg-white/[0.04] text-slate-400 hover:border-amber-400/40 hover:text-amber-200'
-                        } disabled:opacity-60`}
-                      >
-                        {isPrimary ? '★' : '☆'}
-                      </button>
+                      {/* 仅个人档案可设为主档案 */}
+                      {!rowIsHeBan && (
+                        <button
+                          type="button"
+                          title={isPrimary ? '已是我的五行' : '设为我的五行'}
+                          disabled={primaryLoading || isPrimary}
+                          onClick={() => void handleSetPrimary(row.id)}
+                          className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                            isPrimary
+                              ? 'border-amber-400/30 bg-amber-400/10 text-amber-300 cursor-default'
+                              : 'border-white/10 bg-white/[0.04] text-slate-400 hover:border-amber-400/40 hover:text-amber-200'
+                          } disabled:opacity-60`}
+                        >
+                          {isPrimary ? '★' : '☆'}
+                        </button>
+                      )}
                       {/* 删除 */}
                       <button
                         type="button"

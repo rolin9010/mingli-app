@@ -126,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .select('id,name,birth_date,created_at,input_data,is_primary')
     .eq('user_id', uid)
     .order('created_at', { ascending: false })
-    .limit(30)
+    .limit(100)
 
   if (error) {
     console.error('miniprogram-readings error:', error)

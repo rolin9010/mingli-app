@@ -404,16 +404,31 @@ ${usersData}
 9. 主题三协作互补：最佳配合点扩展至 5-6 条，并给出具体的合作领域或项目建议。
 10. 主题四共同成长：未来逐年分析延伸至 3-5 年，每年给出"最佳行动"和"需要警惕"两个要点。
 11. 主题五相处建议：对双方建议各扩展至 3-4 条，每条给出具体话术或行动示例；末尾附温暖寄语。
-12. **每个主题 400-600 字**，整篇总字数控制在 3000-4500 字，整体增加更多温情共鸣感，让两人都有"被深度理解"的感受。
+12. **每个主题 320-450 字**，整篇总字数控制在 2200-3000 字；保留五个主题的深度和具体建议，但压缩重复铺陈，让两人都有"被深度理解"的感受。
 13. **全文只能基于五行体系**，禁止提及紫微斗数、命宫、主星、星盘、占星、血型、MBTI 等任何非五行内容。`
 }
 
 export async function fetchHeBanAIReading(prompt: string, mode: 'quick' | 'deep' = 'quick'): Promise<string> {
-  let result = ''
-  for await (const chunk of fetchAIReadingStream(prompt, 'heban', mode, HEBAN_SYSTEM_PROMPT)) {
-    result += chunk
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let result = ''
+    try {
+      for await (const chunk of fetchAIReadingStream(prompt, 'heban', mode, HEBAN_SYSTEM_PROMPT)) {
+        result += chunk
+      }
+      return result
+    } catch (error) {
+      lastError = error
+      const message = error instanceof Error ? error.message : String(error)
+      const retryable = /50[234]|timeout|超时|网络|加载失败|请稍后重试/i.test(message)
+      if (attempt === 0 && retryable) {
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        continue
+      }
+      throw error
+    }
   }
-  return result
+  throw lastError instanceof Error ? lastError : new Error('合盘解读生成失败，请重试')
 }
 
 // ── 五行每日贴士 ─────────────────────────────────────────────────────────────
