@@ -18,7 +18,7 @@ import {
   parseVirtualPaymentProxyPlanId,
   queryVirtualPaymentOrder,
 } from './pay/_virtual-payment.js'
-import { get } from '@vercel/blob'
+import { get, head } from '@vercel/blob'
 import { RELAX_AUDIO_CATALOG, buildAudioStreamUrl, getRelaxAudioBlobPath, isFreeRelaxAudio, resolveRelaxAudioFile, verifyAudioSig } from './_signed.js'
 
 // 音频签名地址有效期：默认 12 小时。
@@ -42,6 +42,17 @@ async function handleAudioStream(req: VercelRequest, res: VercelResponse) {
 
   try {
     const token = process.env.BLOB_READ_WRITE_TOKEN || ''
+
+    if (req.method === 'HEAD') {
+      const metadata = await head(pathname, { token })
+      res.status(200)
+      res.setHeader('Content-Type', metadata.contentType || 'audio/mp4')
+      res.setHeader('Content-Length', String(metadata.size || 0))
+      res.setHeader('Accept-Ranges', 'bytes')
+      res.setHeader('Cache-Control', 'private, max-age=3600')
+      return res.end()
+    }
+
     const rangeHeader = typeof req.headers.range === 'string' ? req.headers.range : undefined
     const options: { token: string; access: 'private'; headers?: Record<string, string> } = {
       token,
@@ -52,21 +63,22 @@ async function handleAudioStream(req: VercelRequest, res: VercelResponse) {
     // Forward the Range request to Blob so only the needed bytes are fetched,
     // then stream the response through instead of buffering the whole file.
     const result = await get(pathname, options)
-    if (result.statusCode !== 200 || !result.stream) {
+    if (![200, 206].includes(result.statusCode) || !result.stream) {
       return res.status(500).json({ error: '音频加载失败' })
     }
 
     const contentRange = result.headers?.get?.('content-range') || ''
     const contentLength = result.headers?.get?.('content-length') || ''
-    const partial = !!rangeHeader && !!contentRange
+    const partial = result.statusCode === 206 || (!!rangeHeader && !!contentRange)
 
     res.status(partial ? 206 : 200)
     res.setHeader('Content-Type', result.blob.contentType || 'audio/mp4')
     res.setHeader('Accept-Ranges', 'bytes')
-    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Cache-Control', 'private, max-age=3600')
     if (contentRange) res.setHeader('Content-Range', contentRange)
     if (contentLength) res.setHeader('Content-Length', contentLength)
 
+    res.flushHeaders?.()
     Readable.fromWeb(result.stream as Parameters<typeof Readable.fromWeb>[0]).pipe(res)
   } catch (error) {
     console.error('[miniprogram] audio stream failed:', error)
@@ -146,7 +158,7 @@ async function checkInForActiveMember(supabase: SupabaseClient<any>, userId: str
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'GET' && req.query?.action === 'audio') {
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.query?.action === 'audio') {
     return handleAudioStream(req, res)
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
