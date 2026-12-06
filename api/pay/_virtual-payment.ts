@@ -14,7 +14,7 @@ const VIRTUAL_PRODUCT_IDS: Record<string, string> = {
 const VIRTUAL_PAYMENT_PROXY_PREFIX = 'xpay'
 
 export interface VirtualPaymentProxyRequest {
-  action: 'createVirtualOrder' | 'confirmVirtualOrder'
+  action: 'createVirtualOrder' | 'confirmVirtualOrder' | 'prepareVirtualSession'
   planId: string
   loginCode: string
   outTradeNo: string
@@ -49,6 +49,8 @@ interface AccessTokenCache {
 }
 
 let accessTokenCache: AccessTokenCache | null = null
+const miniProgramSessionCache = new Map<string, { sessionKey: string; expiresAt: number }>()
+const MINI_PROGRAM_SESSION_TTL_MS = 5 * 60 * 1000
 
 function hmacSha256Hex(key: string, message: string): string {
   return createHmac('sha256', key).update(message, 'utf8').digest('hex')
@@ -91,10 +93,12 @@ export function parseVirtualPaymentProxyPlanId(value: string): VirtualPaymentPro
     const planId = decodeURIComponent(parts[2])
     const outTradeNo = decodeURIComponent(parts[3])
     const loginCode = decodeURIComponent(parts[4])
-    if ((action !== 'create' && action !== 'confirm') || !planId || !loginCode) return null
+    if (!['create', 'confirm', 'prepare'].includes(action) || !planId || !loginCode) return null
     if (action === 'confirm' && !outTradeNo) return null
     return {
-      action: action === 'create' ? 'createVirtualOrder' : 'confirmVirtualOrder',
+      action: action === 'create'
+        ? 'createVirtualOrder'
+        : (action === 'confirm' ? 'confirmVirtualOrder' : 'prepareVirtualSession'),
       planId,
       loginCode,
       outTradeNo,
@@ -174,6 +178,27 @@ export async function exchangeMiniProgramLoginCode(
     throw new Error('微信登录校验失败: 未返回用户登录态')
   }
   return { openid: data.openid, sessionKey: data.session_key }
+}
+
+export function getCachedMiniProgramSession(openid: string): MiniProgramSession | null {
+  const cached = miniProgramSessionCache.get(openid)
+  if (!cached || cached.expiresAt <= Date.now()) {
+    miniProgramSessionCache.delete(openid)
+    return null
+  }
+  return { openid, sessionKey: cached.sessionKey }
+}
+
+export async function exchangeAndCacheMiniProgramSession(
+  code: string,
+  config: Pick<VirtualPayConfig, 'appId' | 'appSecret'>,
+): Promise<MiniProgramSession> {
+  const session = await exchangeMiniProgramLoginCode(code, config)
+  miniProgramSessionCache.set(session.openid, {
+    sessionKey: session.sessionKey,
+    expiresAt: Date.now() + MINI_PROGRAM_SESSION_TTL_MS,
+  })
+  return session
 }
 
 async function getAccessToken(config: Pick<VirtualPayConfig, 'appId' | 'appSecret'>): Promise<string> {

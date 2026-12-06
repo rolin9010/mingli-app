@@ -12,7 +12,8 @@ import {
 import { createMiniProgramOrder } from './pay/_miniprogram-order.js'
 import {
   buildVirtualPaymentParams,
-  exchangeMiniProgramLoginCode,
+  exchangeAndCacheMiniProgramSession,
+  getCachedMiniProgramSession,
   getVirtualPayConfig,
   notifyVirtualGoodsProvided,
   parseVirtualPaymentProxyPlanId,
@@ -235,6 +236,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(409).json({ error: '请先开通或关联元气文化账号' })
   }
 
+  if (action === 'prepareVirtualSession') {
+    const loginCode = proxyRequest?.loginCode
+      ?? (typeof req.body?.loginCode === 'string' ? req.body.loginCode.trim() : '')
+    const config = getVirtualPayConfig()
+    const session = await exchangeAndCacheMiniProgramSession(loginCode, config)
+    if (session.openid !== openid) {
+      return res.status(403).json({ error: '微信登录身份与当前账号不一致' })
+    }
+    return res.status(200).json({ success: true, prepared: true })
+  }
+
   if (action === 'pointsStatus') {
     try {
       return res.status(200).json({
@@ -318,7 +330,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const loginCode = proxyRequest?.loginCode
       ?? (typeof req.body?.loginCode === 'string' ? req.body.loginCode.trim() : '')
     const config = getVirtualPayConfig()
-    const session = await exchangeMiniProgramLoginCode(loginCode, config)
+    const session = getCachedMiniProgramSession(openid)
+      ?? await exchangeAndCacheMiniProgramSession(loginCode, config)
     if (session.openid !== openid) {
       return res.status(403).json({ error: '微信登录身份与当前账号不一致' })
     }
