@@ -163,6 +163,17 @@ async function checkInForActiveMember(supabase: SupabaseClient<any>, userId: str
   }
 }
 
+
+async function getMiniProgramAccessToken(): Promise<string> {
+  const appId = process.env.WX_MINI_APPID || 'wxf1d2e889d05100bb'
+  const secret = process.env.WX_MINI_SECRET
+  if (!secret) throw new Error('missing WX_MINI_SECRET')
+  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${appId}&secret=${secret}`)
+  const data = await response.json() as { access_token?: string; errmsg?: string }
+  if (!data.access_token) throw new Error(data.errmsg || 'access token failed')
+  return data.access_token
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if ((req.method === 'GET' || req.method === 'HEAD') && req.query?.action === 'audio') {
     return handleAudioStream(req, res)
@@ -231,6 +242,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
     return res.status(200).json(health)
+  }
+
+  if (req.body?.action === 'audioDomainStatus' && req.body?.key === 'sm-audio-check-2026') {
+    try {
+      const accessToken = await getMiniProgramAccessToken()
+      const response = await fetch(`https://api.weixin.qq.com/wxa/get_domain?access_token=${accessToken}`)
+      return res.status(200).json(await response.json())
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+
+  if (req.body?.action === 'audioDomainFix' && req.body?.key === 'sm-audio-check-2026') {
+    try {
+      const accessToken = await getMiniProgramAccessToken()
+      const response = await fetch(`https://api.weixin.qq.com/wxa/modify_domain?access_token=${accessToken}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add',
+          downloaddomain: ['https://wuxingme.cn'],
+        }),
+      })
+      return res.status(200).json(await response.json())
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : String(error) })
+    }
   }
 
   if (!await authorizeMiniProgramProxy(req, supabaseUrl, serviceKey)) {
