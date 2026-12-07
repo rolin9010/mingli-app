@@ -31,6 +31,7 @@ export async function createMiniProgramOrder(
 
   return {
     outTradeNo,
+    appId,
     jsapiParams: {
       timeStamp,
       nonceStr: nonce,

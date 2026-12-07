@@ -68,14 +68,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { planId, itemId, payType, openid } = req.body as {
     planId?: string
     itemId?: string
-    payType?: 'native' | 'h5' | 'jsapi'
+    payType?: 'native' | 'h5' | 'jsapi' | 'jsapi_web'
     openid?: string
   }
 
   const purchaseId = itemId ?? planId ?? ''
   const item = getPurchaseItem(purchaseId)
   if (!item) return res.status(400).json({ error: '无效商品' })
-  if (!payType || !['native', 'h5', 'jsapi'].includes(payType)) return res.status(400).json({ error: '无效支付类型' })
+  if (!payType || !['native', 'h5', 'jsapi', 'jsapi_web'].includes(payType)) {
+    return res.status(400).json({ error: '无效支付类型' })
+  }
   if (payType === 'jsapi' && !openid) return res.status(400).json({ error: 'JSAPI 支付需要 openid' })
 
   if (item.kind === 'membership' && item.id === 'trial') {
@@ -104,6 +106,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // ── 3. 调微信下单 ──
   try {
+    if (payType === 'jsapi_web') {
+      const { data: binding } = await supabase
+        .from('user_bindings')
+        .select('wechat_openid')
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (!binding?.wechat_openid) {
+        return res.status(409).json({
+          error: '当前账号未绑定微信支付身份',
+          code: 'JSAPI_UNAVAILABLE',
+        })
+      }
+      const order = await createMiniProgramOrder(user.id, binding.wechat_openid, item)
+      return res.status(200).json(order)
+    }
+
     if (payType === 'native') {
       // Native 支付（生成二维码）
       const result = await wxpayRequest<{ code_url: string }>('POST', '/v3/pay/transactions/native', {

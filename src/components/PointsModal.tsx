@@ -12,7 +12,16 @@ async function getToken(): Promise<string | null> {
   return session?.access_token ?? null
 }
 
-async function createOrder(itemId: string, payType: 'native' | 'h5') {
+type WechatJsapiParams = {
+  appId?: string
+  timeStamp: string
+  nonceStr: string
+  package: string
+  signType: string
+  paySign: string
+}
+
+async function createOrder(itemId: string, payType: 'native' | 'h5' | 'jsapi_web') {
   const token = await getToken()
   if (!token) throw new Error('未登录')
   const res = await fetch('/api/pay/create-order', {
@@ -20,9 +29,75 @@ async function createOrder(itemId: string, payType: 'native' | 'h5') {
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
     body: JSON.stringify({ itemId, payType }),
   })
-  const data = await res.json() as { error?: string; outTradeNo?: string; codeUrl?: string; h5Url?: string }
+  const data = await res.json() as {
+    error?: string
+    code?: string
+    outTradeNo?: string
+    codeUrl?: string
+    h5Url?: string
+    appId?: string
+    jsapiParams?: WechatJsapiParams
+  }
   if (!res.ok) throw new Error(data.error ?? '下单失败')
   return data
+}
+
+type WeixinJsBridge = {
+  invoke(
+    name: string,
+    params: Record<string, string>,
+    callback: (result: { err_msg?: string }) => void,
+  ): void
+}
+
+function getWeixinJsBridge(): WeixinJsBridge | null {
+  const bridge = (window as Window & { WeixinJSBridge?: WeixinJsBridge }).WeixinJSBridge
+  return bridge ?? null
+}
+
+function waitForWeixinJsBridge(timeoutMs = 1500): Promise<WeixinJsBridge | null> {
+  const existing = getWeixinJsBridge()
+  if (existing) return Promise.resolve(existing)
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (bridge: WeixinJsBridge | null) => {
+      if (settled) return
+      settled = true
+      document.removeEventListener('WeixinJSBridgeReady', ready)
+      resolve(bridge)
+    }
+    const ready = () => finish(getWeixinJsBridge())
+    document.addEventListener('WeixinJSBridgeReady', ready, { once: true })
+    window.setTimeout(() => finish(getWeixinJsBridge()), timeoutMs)
+  })
+}
+
+function invokeWeixinJsapi(bridge: WeixinJsBridge, params: WechatJsapiParams): Promise<void> {
+  return new Promise((resolve, reject) => {
+    bridge.invoke(
+      'getBrandWCPayRequest',
+      {
+        appId: params.appId ?? '',
+        timeStamp: params.timeStamp,
+        nonceStr: params.nonceStr,
+        package: params.package,
+        signType: params.signType,
+        paySign: params.paySign,
+      },
+      (result) => {
+        const message = result.err_msg ?? ''
+        if (message === 'get_brand_wcpay_request:ok') {
+          resolve()
+          return
+        }
+        reject(new Error(message.includes('cancel') ? '支付已取消' : '微信收银台暂时无法拉起'))
+      },
+    )
+  })
+}
+
+function isWeixinBrowser() {
+  return /MicroMessenger/i.test(window.navigator.userAgent)
 }
 
 async function queryOrder(outTradeNo: string): Promise<{
@@ -284,6 +359,36 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
     stopPolling()
 
     try {
+      if (isWeixinBrowser()) {
+        const bridge = await waitForWeixinJsBridge()
+        if (bridge) {
+          try {
+            const jsapiOrder = await createOrder(itemId, 'jsapi_web')
+            if (jsapiOrder.outTradeNo && jsapiOrder.jsapiParams) {
+              setPayState('polling')
+              beginOrderPolling(jsapiOrder.outTradeNo)
+              try {
+                await invokeWeixinJsapi(bridge, {
+                  ...jsapiOrder.jsapiParams,
+                  appId: jsapiOrder.appId ?? '',
+                })
+                return
+              } catch (invokeError) {
+                stopPolling()
+                if (invokeError instanceof Error && invokeError.message === '支付已取消') {
+                  setPayState('error')
+                  setPayError(invokeError.message)
+                  return
+                }
+                setPayState('creating')
+              }
+            }
+          } catch {
+            // 当前账号或商户未开通 JSAPI 时，继续使用 Native 二维码。
+          }
+        }
+      }
+
       // 当前商户为小微商户：微信官方支持 Native，H5 产品权限不可申请。
       const result = await createOrder(itemId, 'native')
 
