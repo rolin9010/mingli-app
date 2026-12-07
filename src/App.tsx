@@ -407,6 +407,8 @@ function WizardApp({ user }: { user: User | null }) {
               embeddedInMiniprogram
               guestUid={guestHistoryUid || undefined}
               initialSelectedId={miniReadingId}
+              onStartSingle={() => window.location.replace(buildMiniProgramMeasurementUrl())}
+              onStartHeBan={() => window.location.replace(`${buildMiniProgramMeasurementUrl()}&mode=heban`)}
             />
           </Suspense>
         </div>
@@ -461,7 +463,11 @@ function WizardApp({ user }: { user: User | null }) {
         ) : null}
         {showHistory ? (
           <Suspense fallback={<StepLoading />}>
-            <HistoryPage onBack={() => setShowHistory(false)} />
+            <HistoryPage
+              onBack={() => setShowHistory(false)}
+              onStartSingle={() => { setShowHistory(false); switchMode('single') }}
+              onStartHeBan={() => { setShowHistory(false); switchMode('heban') }}
+            />
           </Suspense>
         ) : (
           <>

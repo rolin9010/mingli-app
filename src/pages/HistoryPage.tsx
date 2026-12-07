@@ -172,6 +172,10 @@ export interface HistoryPageProps {
   initialSelectedId?: string
   /** 位于小程序 WebView 中，仅用于交互和跳转，不代表拥有写权限 */
   embeddedInMiniprogram?: boolean
+  /** 从档案列表开始一次新测算 */
+  onStartSingle?: () => void
+  /** 从档案列表开始合盘测算 */
+  onStartHeBan?: () => void
 }
 
 export default function HistoryPage({
@@ -180,6 +184,8 @@ export default function HistoryPage({
   guestUid,
   initialSelectedId,
   embeddedInMiniprogram = false,
+  onStartSingle,
+  onStartHeBan,
 }: HistoryPageProps) {
   /** 是否为小程序访客只读模式 */
   const isGuest = Boolean(guestUid)
@@ -587,20 +593,18 @@ export default function HistoryPage({
       <div className="mx-auto max-w-xl px-4 pb-16 pt-8">
         {/* 顶部操作栏 */}
         <div className="mb-6 flex items-center justify-between gap-3">
-          {!embeddedInMiniprogram && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedId(null)
-                setDetail(null)
-                setDetailError('')
-                setEditingName(false)
-              }}
-              className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:border-white/20"
-            >
-              ← 返回列表
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedId(null)
+              setDetail(null)
+              setDetailError('')
+              setEditingName(false)
+            }}
+            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:border-white/20"
+          >
+            ← 返回列表
+          </button>
           {detail && !detailLoading && !isGuest && (
             <button
               type="button"
@@ -850,6 +854,31 @@ export default function HistoryPage({
         ← 返回
       </button>
       <h2 className="mb-6 text-lg font-semibold tracking-wide text-amber-100">历史档案</h2>
+
+      {!isGuest && (
+        <div className="mb-5 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (onStartSingle) onStartSingle()
+              else window.location.assign('/')
+            }}
+            className="rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2.5 text-sm font-medium text-amber-100 transition hover:bg-amber-400/20"
+          >
+            ✦ 新测算
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (onStartHeBan) onStartHeBan()
+              else window.location.assign('/?mode=heban')
+            }}
+            className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2.5 text-sm font-medium text-emerald-100 transition hover:bg-emerald-400/20"
+          >
+            ☯ 合盘测算
+          </button>
+        </div>
+      )}
 
       {/* 绑定小程序入口（访客模式不显示） */}
       {!isGuest && !isMiniProgramWebView && <div className="mb-5">
