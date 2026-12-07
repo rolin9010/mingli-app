@@ -42,13 +42,17 @@ async function handleAudioStream(req: VercelRequest, res: VercelResponse) {
   const pathname = getRelaxAudioBlobPath(fileId)
   if (!pathname) return res.status(404).json({ error: 'NOT_FOUND' })
 
+  // 微信后台音频播放器对 Content-Type 很敏感；Blob 上传时可能被存成
+  // application/octet-stream，这里按扩展名强制返回标准音频类型。
+  const audioContentType = /\.mp3$/i.test(pathname) ? 'audio/mpeg' : 'audio/mp4'
+
   try {
     const token = process.env.BLOB_READ_WRITE_TOKEN || ''
 
     if (req.method === 'HEAD') {
       const metadata = await head(pathname, { token })
       res.status(200)
-      res.setHeader('Content-Type', metadata.contentType || 'audio/mp4')
+      res.setHeader('Content-Type', audioContentType)
       res.setHeader('Content-Length', String(metadata.size || 0))
       res.setHeader('Accept-Ranges', 'bytes')
       res.setHeader('Cache-Control', 'private, max-age=3600')
@@ -74,7 +78,7 @@ async function handleAudioStream(req: VercelRequest, res: VercelResponse) {
     const partial = result.statusCode === 206 || (!!rangeHeader && !!contentRange)
 
     res.status(partial ? 206 : 200)
-    res.setHeader('Content-Type', result.blob.contentType || 'audio/mp4')
+    res.setHeader('Content-Type', audioContentType)
     res.setHeader('Accept-Ranges', 'bytes')
     res.setHeader('Cache-Control', 'private, max-age=3600')
     if (contentRange) res.setHeader('Content-Range', contentRange)
