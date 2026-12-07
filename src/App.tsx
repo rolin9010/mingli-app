@@ -10,11 +10,6 @@ import {
   hasAuthenticatedMiniProgramHistorySession,
 } from './lib/miniProgramEntry'
 import { PointsProvider, usePoints } from './lib/PointsContext'
-import PointsModal from './components/PointsModal'
-import ConsultModal from './components/ConsultModal'
-import AuthPage from './pages/AuthPage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
 import MiniSessionPage from './pages/MiniSessionPage'
 import type { HeBanResults, HeBanUserInput, ReportResults, UserInput } from './lib/types'
 import PrivateRoute from './components/PrivateRoute'
@@ -24,6 +19,11 @@ const Step1Input = lazy(() => import('./pages/Step1Input'))
 const HeBanInputPage = lazy(() => import('./pages/HeBanInputPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
+const PointsModal = lazy(() => import('./components/PointsModal'))
+const ConsultModal = lazy(() => import('./components/ConsultModal'))
+const AuthPage = lazy(() => import('./pages/AuthPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
 const Step3Report = lazy(() => import('./pages/Step3Report'))
 const HeBanReport = lazy(() => import('./pages/HeBanReport'))
 
@@ -256,7 +256,9 @@ function TopNav({
       </nav>
 
       {/* 积分中心弹窗 */}
-      <PointsModal open={showPointsModal} onClose={() => setShowPointsModal(false)} />
+      <Suspense fallback={null}>
+        <PointsModal open={showPointsModal} onClose={() => setShowPointsModal(false)} />
+      </Suspense>
     </>
   )
 }
@@ -427,10 +429,12 @@ function WizardApp({ user }: { user: User | null }) {
       {showAuth ? <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => setShowAuth(false)} /> : null}
       {/* 全局客服弹窗（从导航栏消息图标触发） */}
       {showConsult && (
-        <ConsultModal
-          open={showConsult}
-          onClose={() => setShowConsult(false)}
-        />
+        <Suspense fallback={null}>
+          <ConsultModal
+            open={showConsult}
+            onClose={() => setShowConsult(false)}
+          />
+        </Suspense>
       )}
 
       {/* 内容区域：小程序模式不留导航栏高度 */}
@@ -613,8 +617,14 @@ export default function App() {
             </PrivateRoute>
           }
         />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/login"
+          element={<Suspense fallback={<StepLoading />}><LoginPage /></Suspense>}
+        />
+        <Route
+          path="/register"
+          element={<Suspense fallback={<StepLoading />}><RegisterPage /></Suspense>}
+        />
         <Route path="/mini-session" element={<MiniSessionPage />} />
         <Route
           path="/admin"
@@ -649,7 +659,9 @@ function AuthModal({
     >
       <button type="button" className="absolute inset-0 cursor-default" aria-label="关闭" onClick={onClose} />
       <div className="relative z-10 w-full max-w-md">
-        <AuthPage onSuccess={onSuccess} />
+        <Suspense fallback={<StepLoading />}>
+          <AuthPage onSuccess={onSuccess} />
+        </Suspense>
       </div>
     </div>
   )
