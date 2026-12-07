@@ -116,7 +116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!data) return res.status(404).json({ error: 'Reading not found' })
 
     res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Cache-Control', 'private, max-age=300')
     return res.status(200).json({ reading: data })
   }
 

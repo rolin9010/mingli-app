@@ -277,6 +277,11 @@ export default function HistoryPage({
   }, [embeddedInMiniprogram])
 
   useEffect(() => {
+    // 小程序直达单条报告时，详情接口已并行开始；历史列表体积较大，不再阻塞报告首屏。
+    if (embeddedInMiniprogram && initialSelectedId) {
+      setLoading(false)
+      return
+    }
     let cancelled = false
     void (async () => {
       try {
@@ -587,18 +592,20 @@ export default function HistoryPage({
       <div className="mx-auto max-w-xl px-4 pb-16 pt-8">
         {/* 顶部操作栏 */}
         <div className="mb-6 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedId(null)
-              setDetail(null)
-              setDetailError('')
-              setEditingName(false)
-            }}
-            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:border-white/20"
-          >
-            ← 返回列表
-          </button>
+          {!embeddedInMiniprogram && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedId(null)
+                setDetail(null)
+                setDetailError('')
+                setEditingName(false)
+              }}
+              className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:border-white/20"
+            >
+              ← 返回列表
+            </button>
+          )}
           {detail && !detailLoading && !isGuest && (
             <button
               type="button"
