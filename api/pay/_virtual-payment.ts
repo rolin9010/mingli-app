@@ -9,9 +9,45 @@ const VIRTUAL_PRODUCT_IDS: Record<string, string> = {
   monthly: 'member_month_30d',
   quarterly: 'member_quarter_90d',
   yearly: 'member_year_365d',
+  points_3: 'points_pack_3',
+  points_8: 'points_pack_8',
+  points_22: 'points_pack_22',
+  points_38: 'points_pack_38',
+  points_90: 'points_pack_90',
+  points_180: 'points_pack_180',
 }
 
 const VIRTUAL_PAYMENT_PROXY_PREFIX = 'xpay'
+
+// 虚拟支付订单号前缀。confirm 时用它校验订单商品与客户端提交的商品一致，
+// 避免同价商品（如 ¥18 的月度会员与 22 积分）互相顶替。
+const VIRTUAL_ORDER_PREFIXES: Record<string, string> = {
+  trial: 't7',
+  monthly: 'm30',
+  quarterly: 'q90',
+  yearly: 'y365',
+  points_3: 'p3',
+  points_8: 'p8',
+  points_22: 'p22',
+  points_38: 'p38',
+  points_90: 'p90',
+  points_180: 'p180',
+}
+
+const VIRTUAL_ORDER_ITEMS_BY_PREFIX: Record<string, string> = Object.fromEntries(
+  Object.entries(VIRTUAL_ORDER_PREFIXES).map(([itemId, prefix]) => [prefix, itemId]),
+)
+
+export function buildVirtualOutTradeNo(itemId: string): string {
+  const prefix = VIRTUAL_ORDER_PREFIXES[itemId]
+  if (!prefix) throw new Error('该商品尚未配置虚拟支付订单前缀')
+  return `${prefix}-${genOutTradeNo()}`
+}
+
+export function getVirtualOrderItemId(outTradeNo: string): string | null {
+  const prefix = String(outTradeNo || '').split('-')[0]
+  return VIRTUAL_ORDER_ITEMS_BY_PREFIX[prefix] || null
+}
 
 export interface VirtualPaymentProxyRequest {
   action: 'createVirtualOrder' | 'confirmVirtualOrder' | 'prepareVirtualSession'
@@ -113,7 +149,7 @@ export function buildVirtualPaymentParams(
   item: PurchaseItem,
   sessionKey: string,
   config: Pick<VirtualPayConfig, 'offerId' | 'env' | 'appKey'>,
-  outTradeNo = genOutTradeNo(),
+  outTradeNo = buildVirtualOutTradeNo(item.id),
 ) {
   const signData = JSON.stringify({
     offerId: config.offerId,

@@ -202,6 +202,7 @@ function CoinIcon({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
 export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: PointsModalProps) {
   const { balance, checkedInToday, loading, doCheckIn, records, refresh } = usePoints()
   const [tab, setTab] = useState<TabKey>(defaultTab)
+  const [isMiniProgramWebview, setIsMiniProgramWebview] = useState(false)
   const [checkingIn, setCheckingIn] = useState(false)
   const [checkInError, setCheckInError] = useState('')
 
@@ -237,6 +238,14 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
   useEffect(() => {
     if (open) void refresh()
   }, [open, refresh])
+
+  // 小程序 web-view 内不能走普通微信支付购买虚拟商品；
+  // 这里只展示引导，购买入口留在小程序原生页面。
+  useEffect(() => {
+    setIsMiniProgramWebview(
+      new URLSearchParams(window.location.search).get('miniprogram') === '1',
+    )
+  }, [])
 
   const handleSuccessfulPayment = useCallback(async (result: Awaited<ReturnType<typeof queryOrder>>) => {
     if (result.pointsCredited) {
@@ -350,6 +359,11 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
   }
 
   const startPayment = async (itemId: string, label: string) => {
+    if (isMiniProgramWebview) {
+      setPayState('error')
+      setPayError('请回到小程序「我的」页购买积分')
+      return
+    }
     setSelectedItemId(itemId)
     setSelectedPayLabel(label)
     setPayState('creating')
@@ -702,7 +716,18 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
           )}
 
           {/* 购买 */}
-          {tab === 'buy' && (
+          {/* 购买：小程序 web-view 内只做引导 */}
+          {tab === 'buy' && isMiniProgramWebview && (
+            <div className="px-6 py-12 text-center">
+              <div className="text-sm font-semibold text-slate-200">请回到小程序购买</div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                小程序内的积分与会员属于虚拟商品，需通过微信虚拟支付完成。
+                请返回小程序「我的」页，点击「购买积分」继续。
+              </p>
+            </div>
+          )}
+
+          {tab === 'buy' && !isMiniProgramWebview && (
             <div className="p-4 space-y-5">
 
               {/* ── 会员套餐区块 ── */}

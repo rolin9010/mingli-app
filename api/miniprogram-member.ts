@@ -14,6 +14,7 @@ import {
   buildVirtualPaymentParams,
   exchangeAndCacheMiniProgramSession,
   getCachedMiniProgramSession,
+  getVirtualOrderItemId,
   getVirtualPayConfig,
   notifyVirtualGoodsProvided,
   parseVirtualPaymentProxyPlanId,
@@ -314,7 +315,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const planId = proxyRequest?.planId ?? requestedPlanId
   const item = getPurchaseItem(planId)
-  if (!item || item.kind !== 'membership') return res.status(400).json({ error: '无效会员套餐' })
+  if (!item) return res.status(400).json({ error: '无效商品' })
+  // 积分属于虚拟商品，小程序内只能走虚拟支付，不能落到普通 JSAPI 支付。
+  if (item.kind === 'points' && action === 'createOrder') {
+    return res.status(400).json({ error: '积分需使用虚拟支付' })
+  }
 
   if (action === 'createOrder' || action === 'createVirtualOrder') {
     const eligibilityError = getPurchaseEligibilityError(item, hasUsedTrial)
@@ -352,12 +357,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: '无效虚拟支付订单号' })
     }
 
+    // 订单号带有商品前缀，防止同价商品（¥18 月度会员 / 22 积分）互相顶替。
+    const orderedItemId = getVirtualOrderItemId(outTradeNo)
+    if (orderedItemId && orderedItemId !== item.id) {
+      return res.status(409).json({ error: '支付商品与订单不一致' })
+    }
+
     const order = await queryVirtualPaymentOrder(openid, outTradeNo, config)
     if (order.order_id !== outTradeNo) {
       return res.status(409).json({ error: '微信返回的订单号不一致' })
     }
     if (order.order_fee !== item.priceFen) {
-      return res.status(409).json({ error: '支付金额与会员套餐不一致' })
+      return res.status(409).json({ error: '支付金额与商品价格不一致' })
     }
 
     if (![2, 3, 4].includes(order.status)) {
