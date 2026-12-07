@@ -294,7 +294,7 @@ export default function HistoryPage({
           // 找出已标记的主档案
           const primary = (personalRows as (ReadingListItem & { is_primary?: boolean })[]).find(r => r.is_primary)
           if (primary) setPrimaryId(primary.id)
-          if (embeddedInMiniprogram) {
+          if (embeddedInMiniprogram && initialSelectedId) {
             const target = rows.find(row => row.id === initialSelectedId) ?? primary ?? rows[0]
             if (target) {
               setSelectedId(target.id)
