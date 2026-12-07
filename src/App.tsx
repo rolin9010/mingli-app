@@ -303,7 +303,9 @@ function DropdownItem({
 
 function WizardApp({ user }: { user: User | null }) {
   const w0 = loadWizardSnapshot()
-  const [mode, setMode] = useState<AppMode>('single')
+  const [mode, setMode] = useState<AppMode>(() =>
+    new URLSearchParams(window.location.search).get('mode') === 'heban' ? 'heban' : 'single',
+  )
   const [step, setStep] = useState<Step>(w0.step === 2 ? 2 : 1)
   const [input, setInput] = useState<UserInput | null>(w0.input)
   const [results, setResults] = useState<ReportResults | null>(w0.results)

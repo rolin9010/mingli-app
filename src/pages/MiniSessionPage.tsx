@@ -75,13 +75,13 @@ export default function MiniSessionPage() {
   }, [])
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-6 text-center">
+    <main className="flex min-h-screen items-center justify-center bg-[#f5f1e8] px-6 text-center text-[#2D5A3D]">
       <div>
-        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/40 bg-amber-400/10 text-lg font-bold text-amber-200">
+        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border border-[#2D5A3D]/25 bg-[#E8F0EC] text-lg font-bold text-[#2D5A3D]">
           五
         </div>
-        <h1 className="text-lg font-semibold text-amber-100">松眠疗愈</h1>
-        <p className="mt-3 text-sm text-slate-400">{message}</p>
+        <h1 className="text-lg font-semibold text-[#2D5A3D]">松眠疗愈</h1>
+        <p className="mt-3 text-sm text-[#6E7E73]">{message}</p>
       </div>
     </main>
   )
