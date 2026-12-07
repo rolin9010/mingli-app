@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import type React from 'react'
-import QRCode from 'qrcode'
 import { usePoints } from '../lib/PointsContext'
 import { getInviteStats } from '../lib/points'
 import { getMembershipInfo, MEMBERSHIP_PLANS, clearMembershipCache, type MembershipInfo } from '../lib/membership'
@@ -143,10 +142,7 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
   // 支付弹窗状态
   const [payState, setPayState] = useState<'idle' | 'creating' | 'polling' | 'success' | 'error'>('idle')
   const [payError, setPayError] = useState('')
-  const [codeUrl, setCodeUrl] = useState('')           // Native 二维码 URL
-  const [qrDataUrl, setQrDataUrl] = useState('')
-  const [currentTradeNo, setCurrentTradeNo] = useState('')
-  const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle')
+  const [qrImageUrl, setQrImageUrl] = useState('')
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [selectedPayLabel, setSelectedPayLabel] = useState('微信支付')
@@ -283,10 +279,7 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
     setSelectedPayLabel(label)
     setPayState('creating')
     setPayError('')
-    setCodeUrl('')
-    setQrDataUrl('')
-    setCurrentTradeNo('')
-    setCopyState('idle')
+    setQrImageUrl('')
     setSuccessMessage('权益已到账')
     stopPolling()
 
@@ -295,15 +288,9 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
       const result = await createOrder(itemId, 'native')
 
       if (result.codeUrl && result.outTradeNo) {
-        const nextQrDataUrl = await QRCode.toDataURL(result.codeUrl, {
-          width: 320,
-          margin: 2,
-          errorCorrectionLevel: 'M',
-          color: { dark: '#000000', light: '#FFFFFF' },
-        })
-        setCodeUrl(result.codeUrl)
-        setQrDataUrl(nextQrDataUrl)
-        setCurrentTradeNo(result.outTradeNo)
+        setQrImageUrl(
+          `/api/pay/qr?data=${encodeURIComponent(result.codeUrl)}&v=${Date.now()}`,
+        )
         setPayState('polling')
         beginOrderPolling(result.outTradeNo)
         return
@@ -325,10 +312,7 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
   const handlePayClose = () => {
     stopPolling()
     setPayState('idle')
-    setCodeUrl('')
-    setQrDataUrl('')
-    setCurrentTradeNo('')
-    setCopyState('idle')
+    setQrImageUrl('')
     setSelectedItemId(null)
     setSelectedPayLabel('微信支付')
   }
@@ -338,13 +322,6 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
     await navigator.clipboard?.writeText(inviteLink)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
-  }
-
-  const handleCopyPayLink = async () => {
-    if (!codeUrl) return
-    await navigator.clipboard?.writeText(codeUrl)
-    setCopyState('copied')
-    setTimeout(() => setCopyState('idle'), 2000)
   }
 
   return (
@@ -377,42 +354,30 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
             )}
 
             {/* 二维码轮询中 */}
-            {payState === 'polling' && codeUrl && qrDataUrl && (
+            {payState === 'polling' && qrImageUrl && (
               <div className="flex flex-col items-center gap-3">
-                <div className="rounded-xl bg-white p-2">
+                <div className="rounded-2xl bg-white p-3 shadow-[0_8px_28px_rgba(0,0,0,0.18)]">
                   <img
-                    src={qrDataUrl}
+                    src={qrImageUrl}
                     alt="微信支付二维码"
-                    width={160} height={160}
-                    className="block"
+                    width={240}
+                    height={240}
+                    className="block h-[240px] w-[240px] select-none"
+                    style={{ WebkitTouchCallout: 'default' }}
                   />
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  <p className="text-xs text-slate-400">长按二维码保存，再用微信扫一扫</p>
-                </div>
-                <div className="grid w-full grid-cols-2 gap-2">
-                  <a
-                    href={qrDataUrl}
-                    download={`wechat-pay-${currentTradeNo || 'order'}.png`}
-                    className="rounded-xl border border-amber-400/25 bg-amber-400/10 py-2 text-center text-xs font-medium text-amber-100 hover:bg-amber-400/20"
-                  >
-                    保存二维码
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPayLink()}
-                    className="rounded-xl border border-white/10 bg-white/[0.05] py-2 text-xs font-medium text-slate-300 hover:bg-white/[0.09]"
-                  >
-                    {copyState === 'copied' ? '链接已复制' : '复制支付链接'}
-                  </button>
+                <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2 text-center">
+                  <p className="text-xs font-medium text-emerald-200">在微信内长按二维码</p>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-400">
+                    选择“识别图中二维码”即可直接支付，无需保存或复制链接
+                  </p>
                 </div>
                 <p className="text-[10px] text-slate-600">支付后自动开通，无需操作</p>
               </div>
             )}
 
             {/* H5 跳转后等待 */}
-            {payState === 'polling' && !codeUrl && (
+            {payState === 'polling' && !qrImageUrl && (
               <div className="flex flex-col items-center gap-3 py-8">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
                 <p className="text-xs text-slate-400">等待支付结果…</p>

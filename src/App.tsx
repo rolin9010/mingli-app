@@ -11,19 +11,19 @@ import {
 } from './lib/miniProgramEntry'
 import { PointsProvider, usePoints } from './lib/PointsContext'
 import PointsModal from './components/PointsModal'
-import Step1Input from './pages/Step1Input'
 import ConsultModal from './components/ConsultModal'
-import HeBanInputPage from './pages/HeBanInputPage'
 import AuthPage from './pages/AuthPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import MiniSessionPage from './pages/MiniSessionPage'
-import HistoryPage from './pages/HistoryPage'
 import type { HeBanResults, HeBanUserInput, ReportResults, UserInput } from './lib/types'
 import PrivateRoute from './components/PrivateRoute'
 import AdminRoute from './components/AdminRoute'
-import AdminPage from './pages/admin/AdminPage'
 
+const Step1Input = lazy(() => import('./pages/Step1Input'))
+const HeBanInputPage = lazy(() => import('./pages/HeBanInputPage'))
+const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
 const Step3Report = lazy(() => import('./pages/Step3Report'))
 const HeBanReport = lazy(() => import('./pages/HeBanReport'))
 
@@ -398,13 +398,15 @@ function WizardApp({ user }: { user: User | null }) {
     return (
       <div className="min-h-screen">
         <div className="pt-4">
-          <HistoryPage
-            onBack={returnToMiniMeasurement}
-            onEmpty={startEmptyMiniMeasurement}
-            embeddedInMiniprogram
-            guestUid={guestHistoryUid || undefined}
-            initialSelectedId={miniReadingId}
-          />
+          <Suspense fallback={<StepLoading />}>
+            <HistoryPage
+              onBack={returnToMiniMeasurement}
+              onEmpty={startEmptyMiniMeasurement}
+              embeddedInMiniprogram
+              guestUid={guestHistoryUid || undefined}
+              initialSelectedId={miniReadingId}
+            />
+          </Suspense>
         </div>
       </div>
     )
@@ -454,14 +456,17 @@ function WizardApp({ user }: { user: User | null }) {
           </div>
         ) : null}
         {showHistory ? (
-          <HistoryPage onBack={() => setShowHistory(false)} />
+          <Suspense fallback={<StepLoading />}>
+            <HistoryPage onBack={() => setShowHistory(false)} />
+          </Suspense>
         ) : (
           <>
             {/* ── 单人测算流程 ── */}
             {mode === 'single' && (
               <>
                 {step === 1 && (
-                  <Step1Input
+                  <Suspense fallback={<StepLoading />}>
+                    <Step1Input
                     key={step1Key}
                     mode={mode}
                     onSwitchMode={switchMode}
@@ -482,7 +487,8 @@ function WizardApp({ user }: { user: User | null }) {
                         setIsComputing(false)
                       }
                     }}
-                  />
+                    />
+                  </Suspense>
                 )}
 
                 {step === 2 && input && results && (
@@ -513,7 +519,8 @@ function WizardApp({ user }: { user: User | null }) {
             {mode === 'heban' && (
               <>
                 {heBanStep === 1 && (
-                  <HeBanInputPage
+                  <Suspense fallback={<StepLoading />}>
+                    <HeBanInputPage
                     mode={mode}
                     onSwitchMode={switchMode}
                     isSubmitting={isHeBanComputing}
@@ -531,7 +538,8 @@ function WizardApp({ user }: { user: User | null }) {
                         setIsHeBanComputing(false)
                       }
                     }}
-                  />
+                    />
+                  </Suspense>
                 )}
 
                 {heBanStep === 2 && heBanInput && heBanResults && (
@@ -612,7 +620,9 @@ export default function App() {
           path="/admin"
           element={
             <AdminRoute>
-              <AdminPage />
+              <Suspense fallback={<StepLoading />}>
+                <AdminPage />
+              </Suspense>
             </AdminRoute>
           }
         />

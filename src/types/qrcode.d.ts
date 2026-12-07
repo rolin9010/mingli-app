@@ -11,6 +11,7 @@ declare module 'qrcode' {
 
   const QRCode: {
     toDataURL(text: string, options?: ToDataUrlOptions): Promise<string>
+    toBuffer(text: string, options?: ToDataUrlOptions): Promise<Uint8Array>
   }
 
   export default QRCode

@@ -200,6 +200,8 @@ export default function HistoryPage({
 }: HistoryPageProps) {
   /** 是否为小程序访客只读模式 */
   const isGuest = Boolean(guestUid)
+  const isMiniProgramWebView = embeddedInMiniprogram
+    || new URLSearchParams(window.location.search).get('miniprogram') === '1'
   const { balance, refresh: refreshPoints } = usePoints()
   const [list, setList] = useState<ReadingListItem[] | null>(null)
   const [loading, setLoading] = useState(true)
@@ -851,7 +853,7 @@ export default function HistoryPage({
       <h2 className="mb-6 text-lg font-semibold tracking-wide text-amber-100">历史档案</h2>
 
       {/* 绑定小程序入口（访客模式不显示） */}
-      {!isGuest && !embeddedInMiniprogram && <div className="mb-5">
+      {!isGuest && !isMiniProgramWebView && <div className="mb-5">
         <button
           type="button"
           onClick={() => setShowBindingPanel(v => !v)}
@@ -860,8 +862,10 @@ export default function HistoryPage({
           <div className="flex items-center gap-2">
             <span className="text-base">📱</span>
             <div>
-              <div className="text-sm font-medium text-amber-100">绑定松眠小程序</div>
-              <div className="text-xs text-slate-400 mt-0.5">生成绑定码，在小程序中输入即可同步你的八字</div>
+              <div className="text-sm font-medium text-amber-100">迁移已有 H5 账号</div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                仅老 H5 用户需要迁移；小程序新用户会自动开通并登录
+              </div>
             </div>
           </div>
           <span className="text-slate-500 text-xs">{showBindingPanel ? '▲' : '▼'}</span>
