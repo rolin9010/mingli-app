@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 
@@ -60,29 +60,12 @@ import { buildReadingPrompt, fetchAIReading } from '../lib/ai'
 import { usePoints } from '../lib/PointsContext'
 import { POINTS_COST } from '../lib/points'
 import PointsModal from '../components/PointsModal'
-import { Step2ChartsSection } from './Step2Results'
-import { computeAll } from '../lib/mingli/computeReport'
-import { calcBazi } from '../lib/mingli/bazi'
 import { saveDailyTipProfile } from '../lib/dailyTipProfile'
 import type { HeBanResults, HeBanUserInput, ReportResults, UserInput } from '../lib/types'
 
-/** 根据 input_data 计算四柱，返回「年干支 月干支 日干支 时干支」数组 */
-function getPillarsFromInput(row: ReadingListItem): string[] | null {
-  const data = row.input_data
-  if (!data) return null
-  try {
-    if (isHeBanInputData(data)) {
-      // 合盘：显示甲方四柱
-      const p = calcBazi(data.personA.birth, data.personA.calendarType ?? '公历')
-      return [p.pillars.year, p.pillars.month, p.pillars.day, p.pillars.hour]
-    } else {
-      const p = calcBazi((data as UserInput).birth, (data as UserInput).calendarType ?? '公历')
-      return [p.pillars.year, p.pillars.month, p.pillars.day, p.pillars.hour]
-    }
-  } catch {
-    return null
-  }
-}
+const Step2ChartsSection = lazy(() =>
+  import('./Step2Results').then((module) => ({ default: module.Step2ChartsSection })),
+)
 
 /** 从 input_data 里提取用于展示的出生日期字符串（阳历/阴历均兼容） */
 function getBirthLabel(row: ReadingListItem): string {
@@ -371,6 +354,7 @@ export default function HistoryPage({
     setComputedResults(null)
     void (async () => {
       try {
+        const { computeAll } = await import('../lib/mingli/computeReport')
         const res = computeAll(detail.input_data as UserInput)
         if (cancelled) return
         setComputedResults(res)
@@ -399,6 +383,7 @@ export default function HistoryPage({
     void (async () => {
       try {
         const heBanInput = detail.input_data as HeBanUserInput
+        const { computeAll } = await import('../lib/mingli/computeReport')
         const resultA = computeAll(heBanInput.personA)
         const resultB = computeAll(heBanInput.personB)
         if (cancelled) return
@@ -438,6 +423,10 @@ export default function HistoryPage({
       let baziSummary: BaziSummary | undefined
       if (row?.input_data && !isHeBanInputData(row.input_data)) {
         try {
+          const [{ calcBazi }, { computeAll }] = await Promise.all([
+            import('../lib/mingli/bazi'),
+            import('../lib/mingli/computeReport'),
+          ])
           const bazi = calcBazi((row.input_data as UserInput).birth, (row.input_data as UserInput).calendarType ?? '公历')
           const fullResult = computeAll(row.input_data as UserInput)
           baziSummary = {
@@ -519,6 +508,10 @@ export default function HistoryPage({
     setNameError('')
     try {
       const nextInput: UserInput = { ...currentInput, calendarType }
+      const [{ calcBazi }, { computeAll }] = await Promise.all([
+        import('../lib/mingli/bazi'),
+        import('../lib/mingli/computeReport'),
+      ])
       const bazi = calcBazi(nextInput.birth, calendarType, nextInput)
       const result = computeAll(nextInput)
       const baziSummary: BaziSummary = {
@@ -719,7 +712,9 @@ export default function HistoryPage({
             {!computedLoading && !computedError && detail?.input_data && computedResults ? (
               <DetailErrorBoundary>
                 <div className="space-y-5">
-                  <Step2ChartsSection input={detail.input_data as UserInput} results={computedResults} />
+                  <Suspense fallback={<p className="text-sm text-slate-400">正在加载排盘图表…</p>}>
+                    <Step2ChartsSection input={detail.input_data as UserInput} results={computedResults} />
+                  </Suspense>
                 </div>
               </DetailErrorBoundary>
             ) : null}
@@ -737,19 +732,23 @@ export default function HistoryPage({
                   <h3 className="mb-3 text-sm font-semibold text-amber-100">
                     甲方 · {(detail.input_data as HeBanUserInput).personA.name}
                   </h3>
-                  <Step2ChartsSection
-                    input={(detail.input_data as HeBanUserInput).personA}
-                    results={heBanResults.resultA}
-                  />
+                  <Suspense fallback={<p className="text-sm text-slate-400">正在加载排盘图表…</p>}>
+                    <Step2ChartsSection
+                      input={(detail.input_data as HeBanUserInput).personA}
+                      results={heBanResults.resultA}
+                    />
+                  </Suspense>
                 </div>
                 <div>
                   <h3 className="mb-3 text-sm font-semibold text-amber-100">
                     乙方 · {(detail.input_data as HeBanUserInput).personB.name}
                   </h3>
-                  <Step2ChartsSection
-                    input={(detail.input_data as HeBanUserInput).personB}
-                    results={heBanResults.resultB}
-                  />
+                  <Suspense fallback={<p className="text-sm text-slate-400">正在加载排盘图表…</p>}>
+                    <Step2ChartsSection
+                      input={(detail.input_data as HeBanUserInput).personB}
+                      results={heBanResults.resultB}
+                    />
+                  </Suspense>
                 </div>
               </div>
             ) : null}
@@ -922,7 +921,6 @@ export default function HistoryPage({
           {displayList.map((row) => {
             const isPrimary = row.id === primaryId
             const rowIsHeBan = isHeBanInputData(row.input_data ?? null)
-            const pillars = getPillarsFromInput(row)
             const birthLabel = getBirthLabel(row)
             const updatedAt = row.created_at
               ? new Date(row.created_at).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -966,25 +964,9 @@ export default function HistoryPage({
                       </div>
                       <span className="shrink-0 text-[11px] text-slate-500">{updatedAt}</span>
                     </div>
-                    {/* 第二行：出生日期 + 四柱 */}
+                    {/* 第二行：出生日期 */}
                     <div className="flex items-start justify-between gap-3">
                       <span className="text-xs text-slate-400 leading-relaxed">{birthLabel}</span>
-                      {pillars ? (
-                        <div className="shrink-0 flex gap-2">
-                          {(['年', '月', '日', '时'] as const).map((label, i) => {
-                            const gz = pillars[i] ?? ''
-                            const stem = gz[0] ?? ''
-                            const branch = gz[1] ?? ''
-                            return (
-                              <div key={label} className="flex flex-col items-center gap-0.5">
-                                <span className="text-[10px] text-slate-500 leading-none">{label}</span>
-                                <span className="text-xs font-medium text-amber-200/90 leading-tight">{stem}</span>
-                                <span className="text-xs font-medium text-amber-200/70 leading-tight">{branch}</span>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      ) : null}
                     </div>
                   </button>
 
