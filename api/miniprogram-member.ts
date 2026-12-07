@@ -208,6 +208,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       audioOrigin: process.env.AUDIO_URL_ORIGIN || '(default https://wuxingme.cn)',
       pathname,
     }
+    try {
+      health.testUrl = buildAudioStreamUrl('seated-relaxation', Date.now() + 5 * 60 * 1000)
+    } catch (error) {
+      health.testUrlError = error instanceof Error ? error.message : String(error)
+    }
     if (!pathname) {
       health.blob = { ok: false, error: 'unknown audio id' }
       return res.status(200).json(health)
