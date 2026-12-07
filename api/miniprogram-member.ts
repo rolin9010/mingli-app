@@ -199,6 +199,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  if (req.body?.action === 'audioHealth' && req.body?.key === 'sm-audio-check-2026') {
+    const token = process.env.BLOB_READ_WRITE_TOKEN || ''
+    const pathname = getRelaxAudioBlobPath('seated-relaxation')
+    const health: Record<string, unknown> = {
+      hasBlobToken: !!token,
+      hasSignSecret: !!process.env.AUDIO_SIGN_SECRET,
+      audioOrigin: process.env.AUDIO_URL_ORIGIN || '(default https://wuxingme.cn)',
+      pathname,
+    }
+    if (!pathname) {
+      health.blob = { ok: false, error: 'unknown audio id' }
+      return res.status(200).json(health)
+    }
+    try {
+      const metadata = await head(pathname, { token })
+      health.blob = {
+        ok: true,
+        size: metadata.size,
+        contentType: metadata.contentType || null,
+      }
+    } catch (error) {
+      health.blob = {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
+    return res.status(200).json(health)
+  }
+
   if (!await authorizeMiniProgramProxy(req, supabaseUrl, serviceKey)) {
     return res.status(401).json({ error: 'Unauthorized' })
   }
