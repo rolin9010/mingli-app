@@ -289,7 +289,7 @@ export default function PointsModal({ open, onClose, defaultTab = 'checkin' }: P
 
       if (result.codeUrl && result.outTradeNo) {
         setQrImageUrl(
-          `/api/pay/qr?data=${encodeURIComponent(result.codeUrl)}&v=${Date.now()}`,
+          `/api/pay/create-order?action=qr&data=${encodeURIComponent(result.codeUrl)}&v=${Date.now()}`,
         )
         setPayState('polling')
         beginOrderPolling(result.outTradeNo)
